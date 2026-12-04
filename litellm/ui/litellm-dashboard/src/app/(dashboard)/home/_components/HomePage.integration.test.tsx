@@ -127,6 +127,7 @@ describe("HomePage", () => {
   });
 
   it("shows the usage totals from the daily activity API and links Create New Virtual Key to the key creation flow", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     renderHome();
     expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
     expect(await screen.findByText("$501.74")).toBeInTheDocument();
@@ -136,6 +137,8 @@ describe("HomePage", () => {
       "href",
       expect.stringMatching(/\/api-keys\?create=true$/),
     );
+    expect(consoleError.mock.calls.join(" ")).not.toContain("nativeButton");
+    consoleError.mockRestore();
     expect(network.aggregated).toHaveBeenCalledWith("user", expect.objectContaining({ accessToken: "sk-test" }));
   });
 
