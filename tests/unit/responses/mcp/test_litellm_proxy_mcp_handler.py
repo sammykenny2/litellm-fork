@@ -531,15 +531,45 @@ async def test_execute_tool_calls_reports_an_unmapped_tool_failure_inside_the_ne
     results: Final = await LiteLLM_Proxy_MCP_Handler.execute_tool_calls(
         tool_server_map={},
         tool_calls=[{"id": "call-unmapped", "function": {"name": "unknown_tool", "arguments": "{}"}}],
-        user_api_key_auth=types.SimpleNamespace(api_key="test_key", user_id="test_user"),
+        user_api_key_auth=UserAPIKeyAuth(api_key=hash_token("unmapped-tool-scope"), user_id="test_user"),
         litellm_call_id="cid",
     )
 
-    assert results[0]["result"].startswith("Error executing tool")
+    assert results[0]["result"] == "Tool call failed: Tool 'unknown_tool' is not an MCP tool this request can call"
     call_tool_mock.assert_not_awaited()
     post_call_failure_hook.assert_awaited_once()
     reported_inside_a_nested_tool_call.assert_called_once_with(True)
     assert reporting_nested_tool_call_failure() is False
+
+
+@pytest.mark.asyncio
+async def test_each_unmapped_tool_call_is_logged_as_its_own_mcp_tool_call_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    call_tool_mock: Final = _setup_mcp_call_environment(monkeypatch)
+    post_call_failure_hook: Final = _setup_proxy_logging(monkeypatch)
+
+    await LiteLLM_Proxy_MCP_Handler.execute_tool_calls(
+        tool_server_map={"helpdesk-get_ticket": "helpdesk"},
+        tool_calls=[
+            {"id": "call-a", "function": {"name": "get_weather", "arguments": "{}"}},
+            {"id": "call-b", "function": {"name": "helpdesk-update_ticket", "arguments": "{}"}},
+        ],
+        user_api_key_auth=UserAPIKeyAuth(
+            api_key=hash_token("unmapped-tool-log"), user_id="test_user", key_alias="readonly"
+        ),
+        litellm_call_id="cid",
+    )
+
+    call_tool_mock.assert_not_awaited()
+    logged: Final = [call.kwargs for call in post_call_failure_hook.await_args_list]
+    assert [(entry["request_data"]["call_type"], entry["request_data"]["model"]) for entry in logged] == [
+        (CallTypes.call_mcp_tool.value, "MCP: get_weather"),
+        (CallTypes.call_mcp_tool.value, "MCP: helpdesk-update_ticket"),
+    ]
+    assert len({entry["request_data"]["litellm_call_id"] for entry in logged}) == 2
+    assert all(entry["request_data"]["metadata"]["user_api_key_alias"] == "readonly" for entry in logged)
+    assert all(getattr(entry["original_exception"], "status_code", None) == 404 for entry in logged)
 
 
 @pytest.mark.asyncio

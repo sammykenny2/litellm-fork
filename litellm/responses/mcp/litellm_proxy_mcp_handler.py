@@ -954,9 +954,11 @@ class LiteLLM_Proxy_MCP_Handler:
                 # Import here to avoid circular import
                 from litellm.proxy.proxy_server import proxy_logging_obj
 
-                server_name = tool_server_map[tool_name]
+                server_name = tool_server_map.get(tool_name)
 
-                mcp_server, sanitized_tool_name = _served_tool(tool_name, server_name)
+                mcp_server, sanitized_tool_name = (
+                    _served_tool(tool_name, server_name) if server_name is not None else (None, tool_name)
+                )
 
                 start_time = datetime.now()
                 logging_input: Sequence[Mapping[str, object]] = [
@@ -1072,6 +1074,11 @@ class LiteLLM_Proxy_MCP_Handler:
                     litellm_logging_obj.model_call_details["mcp_tool_call_metadata"] = standard_logging_mcp_tool_call
                     litellm_logging_obj.model = f"MCP: {tool_name}"
                     litellm_logging_obj.call_type = CallTypes.call_mcp_tool.value
+
+                if server_name is None:
+                    raise HTTPException(
+                        status_code=404, detail=f"Tool '{tool_name}' is not an MCP tool this request can call"
+                    )
 
                 result = await url_elicitation_as_error_result(
                     global_mcp_server_manager.call_tool(
