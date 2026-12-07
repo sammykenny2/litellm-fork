@@ -1707,7 +1707,7 @@
       "count": 131
     },
     "prefer-const": {
-      "count": 26
+      "count": 25
     }
   },
   "src/components/object_permissions_view.tsx": {

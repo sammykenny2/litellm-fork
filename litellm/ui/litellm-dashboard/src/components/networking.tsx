@@ -3167,33 +3167,26 @@ export const getPassThroughEndpointsCall = async (accessToken: string, teamId?: 
 };
 
 export const getConfigFieldSetting = async (accessToken: string, fieldName: string) => {
-  try {
-    let url = proxyBaseUrl
-      ? `${proxyBaseUrl}/config/field/info?field_name=${fieldName}`
-      : `/config/field/info?field_name=${fieldName}`;
+  const url = proxyBaseUrl
+    ? `${proxyBaseUrl}/config/field/info?field_name=${fieldName}`
+    : `/config/field/info?field_name=${fieldName}`;
 
-    const response = await fetch(url, {
-      method: "GET",
-      headers: {
-        [globalLitellmHeaderName]: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-    });
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      [globalLitellmHeaderName]: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+  });
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      const errorMessage = deriveErrorMessage(errorData);
-      handleError(errorMessage);
-      throw new Error(errorMessage);
-    }
-
-    const data = await response.json();
-    return data;
-    // Handle success - you might want to update some state or UI based on the created key
-  } catch (error) {
-    console.error("Failed to set callbacks:", error);
-    throw error;
+  if (!response.ok) {
+    const errorData = await response.json();
+    const errorMessage = deriveErrorMessage(errorData);
+    handleError(errorMessage);
+    throw new Error(errorMessage);
   }
+
+  return response.json();
 };
 
 export const createPassThroughEndpoint = async (accessToken: string, formValues: Record<string, any>) => {

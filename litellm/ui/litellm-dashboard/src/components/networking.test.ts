@@ -1353,3 +1353,22 @@ describe("modelPatchUpdateCall", () => {
     );
   });
 });
+
+describe("getConfigFieldSetting", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("leaves an unset field to the caller instead of logging a console error", async () => {
+    const message = "Field name=enable_public_model_hub is not set";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(Response.json({ detail: { error: message } }, { status: 400 })),
+    );
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(Networking.getConfigFieldSetting("token", "enable_public_model_hub")).rejects.toThrow(message);
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+});
