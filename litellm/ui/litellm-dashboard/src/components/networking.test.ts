@@ -644,7 +644,7 @@ describe("uiSpendLogsCall exclude_internal_health_checks serialization", () => {
     expect(lastUrl(mockFetch).searchParams.has("exclude_internal_health_checks")).toBe(false);
   });
 
-  it("stops waiting on the proxy once the caller aborts the request", async () => {
+  it("stops waiting on the proxy once the caller aborts the request, without logging an error", async () => {
     const controller = new AbortController();
     global.fetch = vi.fn<typeof fetch>(
       (_url, init) =>
@@ -664,6 +664,7 @@ describe("uiSpendLogsCall exclude_internal_health_checks serialization", () => {
     controller.abort();
 
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(consoleError).not.toHaveBeenCalled();
     consoleError.mockRestore();
   });
 });
@@ -1369,6 +1370,33 @@ describe("getConfigFieldSetting", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(Networking.getConfigFieldSetting("token", "enable_public_model_hub")).rejects.toThrow(message);
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+});
+
+describe("testPoliciesAndGuardrails", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("rejects without logging an error when the caller stops the batch", async () => {
+    const controller = new AbortController();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+          }),
+      ),
+    );
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const pending = Networking.testPoliciesAndGuardrails("token", { guardrail_names: ["pii"] }, controller.signal);
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
     expect(consoleError).not.toHaveBeenCalled();
   });
 });

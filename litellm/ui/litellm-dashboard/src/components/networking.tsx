@@ -2016,7 +2016,7 @@ export const uiSpendLogsCall = async ({
     const data = await response.json();
     return data;
   } catch (error) {
-    console.error("Failed to fetch spend logs:", error);
+    if (!signal?.aborted) console.error("Failed to fetch spend logs:", error);
     throw error;
   }
 };
@@ -3774,7 +3774,7 @@ export const testPoliciesAndGuardrails = async (
 
     return await response.json();
   } catch (error) {
-    console.error("Failed to test policies and guardrails:", error);
+    if (!signal?.aborted) console.error("Failed to test policies and guardrails:", error);
     throw error;
   }
 };
